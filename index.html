@@ -1,0 +1,1805 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Inkworks 原理图 · 发动机 / 激光打印机</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+
+      :root {
+        --paper: #fbfaf6;
+        --paper-2: #f3f1e9;
+        --ink: #22262d;
+        --ink-soft: #4a5058;
+        --ink-faint: #8a9099;
+        --line: #22262d;
+        --hair: #d8d5c9;
+        --grid: #e6e3d6;
+        --panel: #ffffff;
+        --chip: #f3f1e9;
+        --accent: #b4442f;
+        --ph-charge: #4a7fb5;
+        --ph-expose: #c0392b;
+        --ph-develop: #4d545c;
+        --ph-transfer: #2e7f76;
+        --ph-fuse: #cf8a2e;
+        --ph-clean: #6f8f5f;
+        --ph-intake: #4a7fb5;
+        --ph-comp: #2e7f76;
+        --ph-power: #c0452f;
+        --ph-exhaust: #6f8f5f;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #16181c;
+          --paper-2: #1d2025;
+          --ink: #dde1e7;
+          --ink-soft: #aeb5bf;
+          --ink-faint: #767e89;
+          --line: #c9ced6;
+          --hair: #33373e;
+          --grid: #23262c;
+          --panel: #1d2025;
+          --chip: #23262c;
+          --accent: #e0705a;
+          --ph-charge: #6ea3d8;
+          --ph-expose: #e0705a;
+          --ph-develop: #9aa3ad;
+          --ph-transfer: #5fb3a6;
+          --ph-fuse: #e0aa54;
+          --ph-clean: #93b183;
+          --ph-intake: #6ea3d8;
+          --ph-comp: #5fb3a6;
+          --ph-power: #e0705a;
+          --ph-exhaust: #93b183;
+          color-scheme: dark;
+        }
+      }
+
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+        line-height: 1.55;
+      }
+      .mono { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      [hidden] { display: none !important; }
+
+      .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 18px 28px; }
+
+      /* ---------- 顶部机器切换 ---------- */
+      .machine-tabs {
+        display: flex; border: 2px solid var(--line); background: var(--panel); margin-bottom: 18px;
+      }
+      .machine-tabs button {
+        flex: 1 1 0; border: 0; background: transparent; color: var(--ink-soft); cursor: pointer;
+        font: inherit; font-size: 16px; font-weight: 900; padding: 10px 12px 8px; min-height: 3rem;
+        line-height: 1.3;
+      }
+      .machine-tabs button + button { border-left: 2px solid var(--line); }
+      .machine-tabs button .mt-sub { display: block; font-size: 12px; font-weight: 400; opacity: .72; letter-spacing: .04em; }
+      .machine-tabs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+      .head {
+        display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 22px;
+        border-bottom: 2.5px solid var(--line); padding-bottom: 12px;
+      }
+      .head h1 { font-size: clamp(22px, 3.4vw, 32px); font-weight: 900; margin: 0; letter-spacing: .01em; line-height: 1.2; }
+      .head .sub { color: var(--ink-soft); font-size: 14px; margin: 4px 0 0; max-width: 66ch; }
+      .head .dwg { margin-left: auto; text-align: right; font-size: 12px; color: var(--ink-soft); }
+      .head .dwg b { color: var(--ink); font-weight: 600; }
+      .layout-switch { display: flex; gap: 0; border: 1.5px solid var(--line); margin-top: 8px; }
+      .layout-switch button {
+        border: 0; background: var(--panel); color: var(--ink-soft); cursor: pointer;
+        font: inherit; font-size: 13px; font-weight: 700; padding: 6px 14px; min-height: 2.25rem;
+      }
+      .layout-switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+      .layout-switch button + button { border-left: 1.5px solid var(--line); }
+
+      .sheet {
+        margin-top: 16px;
+        display: grid; grid-template-columns: minmax(0, 1fr) 318px; gap: 16px; align-items: start;
+      }
+      .machine.layout-figure .sheet { grid-template-columns: minmax(0, 1fr); }
+      .machine.layout-figure aside, .machine.layout-figure .chart-sec { display: none; }
+
+      .stage-frame {
+        border: 2px solid var(--line); background: var(--panel); position: relative;
+      }
+      .stage-frame::before, .stage-frame::after {
+        content: "A"; position: absolute; top: 4px; font-family: "IBM Plex Mono", monospace;
+        font-size: 11px; color: var(--ink-faint); z-index: 3;
+      }
+      .stage-frame::before { left: 8px; }
+      .stage-frame::after { content: "B"; right: 8px; }
+      .stage { position: relative; width: 100%; aspect-ratio: 16 / 10.4; touch-action: none; cursor: grab; }
+      .stage:active { cursor: grabbing; }
+      .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      .leaders { pointer-events: none; }
+      .balloon {
+        position: absolute; z-index: 4; width: 30px; height: 30px; margin-top: -15px;
+        border: 1.8px solid var(--line); border-radius: 50%; background: var(--panel);
+        color: var(--ink); font-family: "IBM Plex Mono", monospace; font-size: 13px; font-weight: 600;
+        display: flex; align-items: center; justify-content: center; pointer-events: none;
+        transform: translateX(-50%);
+      }
+      .balloon.hot { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .stage-hint {
+        position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px; z-index: 4;
+        font-size: 12px; color: var(--ink-faint); pointer-events: none; white-space: nowrap;
+      }
+      .phase-chip {
+        position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 4;
+        display: none; align-items: center; gap: 8px; border: 1.8px solid var(--line);
+        background: var(--panel); padding: 5px 14px; font-weight: 700; font-size: 14px;
+      }
+      .machine.layout-figure .phase-chip { display: inline-flex; }
+      .phase-chip .dot { width: 10px; height: 10px; border-radius: 50%; }
+      .status-line {
+        border-top: 1.5px solid var(--line); padding: 7px 12px; font-size: 12.5px; color: var(--ink-soft);
+        display: flex; flex-wrap: wrap; gap: 4px 18px; background: var(--panel);
+      }
+      .status-line b { color: var(--ink); font-weight: 600; }
+
+      aside { display: flex; flex-direction: column; gap: 16px; }
+      .panel { border: 2px solid var(--line); background: var(--panel); }
+      .panel > h2 {
+        margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .14em;
+        border-bottom: 1.5px solid var(--line); padding: 8px 14px; display: flex; align-items: center; gap: 8px;
+      }
+      .panel .body { padding: 12px 14px 14px; }
+      .phase-name { display: flex; align-items: baseline; gap: 10px; margin: 0 0 2px; flex-wrap: wrap; }
+      .phase-name .big { font-size: 24px; font-weight: 900; }
+      .phase-name .nick { font-size: 13px; color: var(--ink-soft); border: 1.2px solid var(--ink-faint); padding: 1px 8px; border-radius: 999px; }
+      .phase-desc { margin: 8px 0 0; font-size: 14px; color: var(--ink-soft); }
+      .cyl-picker { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+      .cyl-picker span { font-size: 12.5px; color: var(--ink-soft); align-self: center; margin-right: 2px; }
+      .cyl-picker button, .speed-row button, .transport button {
+        border: 1.5px solid var(--line); background: var(--panel); color: var(--ink);
+        font: inherit; cursor: pointer; font-weight: 700;
+      }
+      .cyl-picker button { padding: 4px 14px; font-size: 13.5px; }
+      .cyl-picker button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+      .readouts { margin: 12px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+      .readouts div { border-top: 1px dashed var(--hair); padding-top: 6px; }
+      .readouts dt { font-size: 11.5px; color: var(--ink-faint); margin: 0; }
+      .readouts dd { margin: 1px 0 0; font-family: "IBM Plex Mono", monospace; font-size: 16px; font-weight: 600; }
+      .fineprint { font-size: 12px; color: var(--ink-faint); margin: 10px 0 0; }
+
+      .gauge-row { display: flex; gap: 14px; align-items: center; }
+      .gauge-row svg { flex: none; }
+      .throttle { flex: 1; min-width: 120px; }
+      .throttle label { font-size: 12.5px; color: var(--ink-soft); display: flex; justify-content: space-between; }
+      .throttle input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 2.25rem; }
+      .speed-row { display: flex; gap: 6px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+      .speed-row span { font-size: 12.5px; color: var(--ink-soft); margin-right: 2px; }
+      .speed-row button { padding: 4px 12px; font-size: 13px; font-family: "IBM Plex Mono", monospace; }
+      .speed-row button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+      .pv { width: 100%; height: auto; display: block; }
+      .pv-cap { font-size: 12px; color: var(--ink-faint); margin: 6px 0 0; }
+
+      .transport { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
+      .transport button { padding: 6px 16px; font-size: 14px; display: inline-flex; align-items: center; gap: 7px; }
+      .transport button.primary { background: var(--ink); color: var(--paper); min-width: 118px; justify-content: center; }
+      .transport .spacer { flex: 1; }
+      .transport .theta-read { font-family: "IBM Plex Mono", monospace; font-size: 14px; color: var(--ink-soft); }
+      .chart-sec { border: 2px solid var(--line); background: var(--panel); margin-top: 12px; }
+      .chart-sec > h2 {
+        margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .14em;
+        border-bottom: 1.5px solid var(--line); padding: 8px 14px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap;
+      }
+      .chart-sec > h2 .hint { letter-spacing: 0; font-weight: 400; font-size: 12px; color: var(--ink-faint); }
+      .chart-cv { width: 100%; display: block; touch-action: none; cursor: ew-resize; }
+      .legend { display: flex; gap: 14px; flex-wrap: wrap; padding: 8px 14px 10px; font-size: 12.5px; color: var(--ink-soft); }
+      .legend i { display: inline-block; width: 11px; height: 11px; margin-right: 5px; border: 1.2px solid var(--line); vertical-align: -1px; }
+
+      .parts { border: 2px solid var(--line); background: var(--panel); margin-top: 16px; }
+      .parts > h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .14em; border-bottom: 1.5px solid var(--line); padding: 8px 14px; }
+      .parts ol {
+        list-style: none; margin: 0; padding: 12px 14px; display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 7px 20px;
+      }
+      .parts li { display: flex; gap: 9px; align-items: baseline; font-size: 14px; }
+      .parts .n {
+        flex: none; width: 22px; height: 22px; border: 1.5px solid var(--line); border-radius: 50%;
+        font-family: "IBM Plex Mono", monospace; font-size: 11.5px; font-weight: 600;
+        display: inline-flex; align-items: center; justify-content: center; transform: translateY(4px);
+      }
+      .parts li small { color: var(--ink-faint); display: block; font-size: 12px; }
+
+      .titleblock {
+        margin-top: 16px; border: 2px solid var(--line); background: var(--panel);
+        display: grid; grid-template-columns: repeat(4, 1fr); font-size: 12.5px;
+      }
+      .titleblock div { padding: 8px 12px; border-right: 1.5px solid var(--line); }
+      .titleblock div:last-child { border-right: 0; }
+      .titleblock span { display: block; color: var(--ink-faint); font-size: 11px; letter-spacing: .1em; }
+      .titleblock b { font-weight: 600; }
+
+      @media (max-width: 900px) {
+        .sheet { grid-template-columns: minmax(0, 1fr); }
+        .stage { aspect-ratio: 4 / 3.1; }
+        .balloon { display: none; }
+        .head .dwg { margin-left: 0; text-align: left; }
+        .titleblock { grid-template-columns: 1fr 1fr; }
+        .titleblock div { border-bottom: 1.5px solid var(--line); }
+        .machine-tabs button { font-size: 14px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="machine-tabs" role="group" aria-label="机器切换">
+        <button type="button" data-machine="engine" aria-pressed="true">四缸发动机<span class="mt-sub">四冲程 · 点火顺序 1-3-4-2</span></button>
+        <button type="button" data-machine="printer" aria-pressed="false">激光打印机<span class="mt-sub">静电成像 · 六步一圈</span></button>
+      </nav>
+
+      <!-- ================= 发动机 ================= -->
+      <section class="machine" id="machine-engine">
+        <header class="head">
+          <div>
+            <h1>四缸发动机 · 工作原理</h1>
+            <p class="sub">一台四缸四冲程汽油机怎么转起来：曲轴转两圈（720°），每个气缸依次走完进气、压缩、做功、排气四个冲程，点火顺序 1-3-4-2。整页只由一个量驱动——曲轴转角 θ，四个活塞、两组气门、半速凸轮轴的位置全由它算出，永远对得上。</p>
+          </div>
+          <div class="dwg">
+            <div>图号 <b class="mono">INK-ENG-001</b> · 版式</div>
+            <div class="layout-switch" role="group" aria-label="版式切换">
+              <button type="button" id="eBtnSheet" aria-pressed="true">图纸版</button>
+              <button type="button" id="eBtnFigure" aria-pressed="false">简洁版</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="sheet">
+          <div>
+            <div class="stage-frame">
+              <div class="stage" id="eStage">
+                <canvas id="eView"></canvas>
+                <canvas id="eLeaders" class="leaders"></canvas>
+                <div id="eBalloons"></div>
+                <div class="phase-chip"><span class="dot" id="eChipDot"></span><span id="eChipText">进气</span></div>
+                <div class="stage-hint">拖动图纸可转视角 · 滚轮缩放</div>
+              </div>
+              <div class="status-line">
+                <span>状态 <b id="eStRun">运行中</b></span>
+                <span>显示速度 <b>慢速演示</b></span>
+                <span>跟随 <b id="eStFollow">第 1 缸</b></span>
+                <span>点火顺序 <b class="mono">1 - 3 - 4 - 2</b></span>
+              </div>
+            </div>
+
+            <div class="transport">
+              <button type="button" class="primary" id="eBtnPlay" aria-label="暂停">❚❚ 暂停</button>
+              <button type="button" id="eBtnPrev" aria-label="上一冲程">← 上一冲程</button>
+              <button type="button" id="eBtnNext" aria-label="下一冲程">下一冲程 →</button>
+              <span class="spacer"></span>
+              <span class="theta-read">θ = <span id="eThetaRead">0°</span> / 720°</span>
+            </div>
+
+            <section class="chart-sec" aria-label="周期图">
+              <h2>周期图 · 曲轴转两圈 720° <span class="hint">点住任意位置拖动，可以 scrub 曲轴转角</span></h2>
+              <canvas id="eChart" class="chart-cv" height="168"></canvas>
+              <div class="legend">
+                <span><i style="background:var(--ph-intake)"></i>进气</span>
+                <span><i style="background:var(--ph-comp)"></i>压缩</span>
+                <span><i style="background:var(--ph-power)"></i>做功（点火）</span>
+                <span><i style="background:var(--ph-exhaust)"></i>排气</span>
+                <span>每行是一个气缸：四个缸错开 180° 轮流做功，所以曲轴每转半圈就有一次点火，动力接得上。</span>
+              </div>
+            </section>
+          </div>
+
+          <aside>
+            <section class="panel" aria-label="冲程面板">
+              <h2>A · 当前冲程</h2>
+              <div class="body">
+                <div class="cyl-picker" role="group" aria-label="跟随气缸">
+                  <span>跟随气缸</span>
+                  <button type="button" data-cyl="0" aria-pressed="true">缸 1</button>
+                  <button type="button" data-cyl="1" aria-pressed="false">缸 2</button>
+                  <button type="button" data-cyl="2" aria-pressed="false">缸 3</button>
+                  <button type="button" data-cyl="3" aria-pressed="false">缸 4</button>
+                </div>
+                <p class="phase-name"><span class="big" id="ePhaseName">进气</span><span class="nick" id="ePhaseNick">第 1 / 4 冲程</span></p>
+                <p class="phase-desc" id="ePhaseDesc"></p>
+                <dl class="readouts">
+                  <div><dt>曲轴转角 θ</dt><dd id="eRoTheta">0°</dd></div>
+                  <div><dt>发动机转速</dt><dd id="eRoRpm">2550 rpm</dd></div>
+                  <div><dt>凸轮轴转速</dt><dd id="eRoCam">1275 rpm</dd></div>
+                  <div><dt>本缸冲程内</dt><dd id="eRoWithin">0°</dd></div>
+                </dl>
+                <p class="fineprint">数值做了简化（转速、压力取典型量级），但逻辑按真实四冲程：凸轮轴转速恰为曲轴一半，气门只在该开的冲程开，火花只在压缩末尾跳。</p>
+              </div>
+            </section>
+
+            <section class="panel" aria-label="仪表">
+              <h2>B · 仪表与油门</h2>
+              <div class="body">
+                <div class="gauge-row">
+                  <svg id="eGauge" width="118" height="86" viewBox="0 0 118 86" role="img" aria-label="转速表">
+                    <path id="eGaugeArc" d="" fill="none" stroke-width="2" />
+                    <g id="eGaugeTicks"></g>
+                    <line id="eNeedle" x1="59" y1="66" x2="59" y2="30" stroke-width="2.4" stroke-linecap="round" />
+                    <circle cx="59" cy="66" r="4.5" />
+                    <text x="59" y="84" text-anchor="middle" font-size="9.5" class="mono" id="eGaugeUnit">转/分 rpm</text>
+                  </svg>
+                  <div class="throttle">
+                    <label for="eThrottle"><span>油门</span><span class="mono" id="eThrottleVal">2550 rpm</span></label>
+                    <input type="range" id="eThrottle" min="0" max="100" value="35" step="1" aria-label="油门" />
+                  </div>
+                </div>
+                <div class="speed-row" role="group" aria-label="播放速度">
+                  <span>速度</span>
+                  <button type="button" data-speed="0.25" aria-pressed="false">0.25×</button>
+                  <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+                  <button type="button" data-speed="1" aria-pressed="true">1×</button>
+                  <button type="button" data-speed="2" aria-pressed="false">2×</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel" aria-label="P-V 图">
+              <h2>C · P-V 图（跟随气缸）</h2>
+              <div class="body">
+                <canvas id="ePv" class="pv" width="286" height="196"></canvas>
+                <p class="pv-cap">气缸压力随容积的变化，围成的面积就是一个循环做出的功。压缩把曲线顶上去，做功冲程压力最高、推着活塞把容积撑大。</p>
+              </div>
+            </section>
+          </aside>
+        </div>
+
+        <section class="parts" aria-label="零件表">
+          <h2>零件表 · 图中编号</h2>
+          <ol id="ePartsList"></ol>
+        </section>
+
+        <div class="titleblock" aria-label="标题栏">
+          <div><span>图名</span><b>四缸四冲程发动机 · 剖视原理图</b></div>
+          <div><span>驱动量</span><b>曲轴转角 θ（0–720°）</b></div>
+          <div><span>绘制</span><b>Inkworks 图纸风 · 代码建模</b></div>
+          <div><span>日期</span><b class="mono">2026-12-05</b></div>
+        </div>
+      </section>
+
+      <!-- ================= 激光打印机 ================= -->
+      <section class="machine" id="machine-printer" hidden>
+        <header class="head">
+          <div>
+            <h1>激光打印机 · 工作原理</h1>
+            <p class="sub">一张纸是怎么印出来的：一颗感光鼓转一圈，走完充电、曝光、显影、转印、定影、清洁六步。整页只由一个量驱动——感光鼓转角 θ，跟着鼓面上一个标记点看，所有部件永远对得上位置。</p>
+          </div>
+          <div class="dwg">
+            <div>图号 <b class="mono">INK-LSR-001</b> · 版式</div>
+            <div class="layout-switch" role="group" aria-label="版式切换">
+              <button type="button" id="btnSheet" aria-pressed="true">图纸版</button>
+              <button type="button" id="btnFigure" aria-pressed="false">简洁版</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="sheet">
+          <div>
+            <div class="stage-frame">
+              <div class="stage" id="stage">
+                <canvas id="view"></canvas>
+                <canvas id="leaders" class="leaders"></canvas>
+                <div id="balloons"></div>
+                <div class="phase-chip"><span class="dot" id="chipDot"></span><span id="chipText">充电</span></div>
+                <div class="stage-hint">拖动图纸可转视角 · 滚轮缩放</div>
+              </div>
+              <div class="status-line">
+                <span>状态 <b id="stRun">运行中</b></span>
+                <span>显示速度 <b>放慢约 20 倍</b></span>
+                <span>跟随 <b>鼓面标记点（红点）</b></span>
+                <span>流程 <b class="mono">充电 → 曝光 → 显影 → 转印 → 定影 → 清洁</b></span>
+              </div>
+            </div>
+
+            <div class="transport">
+              <button type="button" class="primary" id="btnPlay" aria-label="暂停">❚❚ 暂停</button>
+              <button type="button" id="btnPrev" aria-label="上一步">← 上一步</button>
+              <button type="button" id="btnNext" aria-label="下一步">下一步 →</button>
+              <span class="spacer"></span>
+              <span class="theta-read">θ = <span id="thetaRead">0°</span> / 360°</span>
+            </div>
+
+            <section class="chart-sec" aria-label="周期图">
+              <h2>周期图 · 鼓转一圈 360° <span class="hint">点住任意位置拖动，可以 scrub 鼓转角</span></h2>
+              <canvas id="chart" class="chart-cv" height="168"></canvas>
+              <div class="legend">
+                <span><i style="background:var(--ph-charge)"></i>充电</span>
+                <span><i style="background:var(--ph-expose)"></i>曝光</span>
+                <span><i style="background:var(--ph-develop)"></i>显影</span>
+                <span><i style="background:var(--ph-transfer)"></i>转印</span>
+                <span><i style="background:var(--ph-fuse)"></i>定影</span>
+                <span><i style="background:var(--ph-clean)"></i>清洁</span>
+                <span>每行是一个工位：标记点转到哪个工位，哪一行就亮起。六个工位其实同时在干活，只是对同一个鼓面点来说是先后六步。</span>
+              </div>
+            </section>
+          </div>
+
+          <aside>
+            <section class="panel" aria-label="步骤面板">
+              <h2>A · 当前步骤</h2>
+              <div class="body">
+                <div class="cyl-picker" role="group" aria-label="跟随鼓面区域">
+                  <span>看哪块鼓面</span>
+                  <button type="button" data-area="0" aria-pressed="true">图像区（有字）</button>
+                  <button type="button" data-area="1" aria-pressed="false">空白区</button>
+                </div>
+                <p class="phase-name"><span class="big" id="phaseName">充电</span><span class="nick" id="phaseNick">第 1 / 6 步</span></p>
+                <p class="phase-desc" id="phaseDesc"></p>
+                <dl class="readouts">
+                  <div><dt>鼓转角 θ</dt><dd id="roTheta">0°</dd></div>
+                  <div><dt>打印速度</dt><dd id="roPpm">21 ppm</dd></div>
+                  <div><dt>鼓面电位</dt><dd id="roVolt">−600 V</dd></div>
+                  <div><dt>纸张位置</dt><dd id="roPaper">进纸中</dd></div>
+                </dl>
+                <p class="fineprint">数值做了简化（电位、页速取典型桌面机量级），但逻辑按真实静电成像：激光只照图像区、碳粉只沾电位被照低的地方、定影靠加热辊熔粉加压辊压实。</p>
+              </div>
+            </section>
+
+            <section class="panel" aria-label="仪表">
+              <h2>B · 仪表与速度</h2>
+              <div class="body">
+                <div class="gauge-row">
+                  <svg id="gauge" width="118" height="86" viewBox="0 0 118 86" role="img" aria-label="打印速度表">
+                    <path id="gaugeArc" d="" fill="none" stroke-width="2" />
+                    <g id="gaugeTicks"></g>
+                    <line id="needle" x1="59" y1="66" x2="59" y2="30" stroke-width="2.4" stroke-linecap="round" />
+                    <circle cx="59" cy="66" r="4.5" />
+                    <text x="59" y="84" text-anchor="middle" font-size="9.5" class="mono" id="gaugeUnit">页/分 ppm</text>
+                  </svg>
+                  <div class="throttle">
+                    <label for="throttle"><span>打印速度</span><span class="mono" id="throttleVal">21 ppm</span></label>
+                    <input type="range" id="throttle" min="0" max="100" value="35" step="1" aria-label="打印速度" />
+                  </div>
+                </div>
+                <div class="speed-row" role="group" aria-label="播放速度">
+                  <span>速度</span>
+                  <button type="button" data-speed="0.25" aria-pressed="false">0.25×</button>
+                  <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+                  <button type="button" data-speed="1" aria-pressed="true">1×</button>
+                  <button type="button" data-speed="2" aria-pressed="false">2×</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel" aria-label="电位图">
+              <h2>C · 鼓面电位图（跟随区域）</h2>
+              <div class="body">
+                <canvas id="pv" class="pv" width="286" height="196"></canvas>
+                <p class="pv-cap">鼓面电位随转角的变化。充电先把整面拉到 −600 V；曝光时激光照到的图像区掉到约 −120 V，空白区不动——这张看不见的「电位图」就是潜影。</p>
+              </div>
+            </section>
+          </aside>
+        </div>
+
+        <section class="parts" aria-label="零件表">
+          <h2>零件表 · 图中编号</h2>
+          <ol id="partsList"></ol>
+        </section>
+
+        <div class="titleblock" aria-label="标题栏">
+          <div><span>图名</span><b>激光打印机 · 静电成像剖视原理图</b></div>
+          <div><span>驱动量</span><b>感光鼓转角 θ（0–360°）</b></div>
+          <div><span>绘制</span><b>Inkworks 图纸风 · 代码建模</b></div>
+          <div><span>日期</span><b class="mono">2026-12-05</b></div>
+        </div>
+      </section>
+    </div>
+
+<script>
+"use strict";
+/* ============================================================
+   发动机：四缸四冲程 —— 全部运动只由曲轴转角 theta (0..720) 决定
+   自写极简 3D：正交投影 + 画家算法 + 墨线描边
+   ============================================================ */
+(function () {
+  var root = document.getElementById("machine-engine");
+  function q(id) { return root.querySelector("#" + id); }
+  var TAU = Math.PI * 2, D2R = Math.PI / 180;
+
+  var darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
+  function palette() {
+    if (darkMQ.matches) return {
+      paper:"#16181c", grid:"#23262c", ink:"#dde1e7", faint:"#767e89",
+      ghost:"rgba(190,198,208,0.10)", glass:"rgba(160,190,220,0.10)",
+      greys:["#565d66","#49505a","#3d434c","#31363e"],
+      metal:"#6a727d", dark:"#2b3037"
+    };
+    return {
+      paper:"#ffffff", grid:"#e6e3d6", ink:"#22262d", faint:"#9aa0a8",
+      ghost:"rgba(70,80,95,0.07)", glass:"rgba(90,130,170,0.10)",
+      greys:["#d6dade","#c3c8cd","#aeb4ba","#9aa1a8"],
+      metal:"#bcc1c7", dark:"#3c4148"
+    };
+  }
+  var STROKES = [
+    { name:"进气", nick:"吸气", css:"--ph-intake",
+      desc:"进气门打开、排气门关着，活塞从上止点下行，气缸里腾出空间，新鲜的油气混合气被吸进来。" },
+    { name:"压缩", nick:"压紧", css:"--ph-comp",
+      desc:"两个气门都关上，活塞上行，把混合气压到原来约八分之一的体积，压力和温度都升上来，就等火花塞点这一把火。" },
+    { name:"做功", nick:"点火爆发", css:"--ph-power",
+      desc:"火花塞跳火，混合气爆燃，压力猛推活塞下行。四冲程里只有这一个真正出力，靠它带动曲轴，也靠飞轮惯性带着其他缸走完其余冲程。" },
+    { name:"排气", nick:"推出废气", css:"--ph-exhaust",
+      desc:"排气门打开、进气门关着，活塞上行把烧完的废气推出气缸。推干净后关门，下一个循环又从进气开始。" }
+  ];
+  function strokeColor(i) {
+    return getComputedStyle(document.documentElement).getPropertyValue(STROKES[i].css).trim();
+  }
+  /* 点火顺序 1-3-4-2：各缸本地角偏移 (本地角 = (θ + off) % 720, 本地 360° 为做功起点) */
+  var OFF = [360, 540, 180, 0];   // 缸 1,2,3,4
+  var CZ = [-2.4, -0.8, 0.8, 2.4]; // 各缸沿轴向 (z) 位置
+  function localA(cyl, th) { return ((th + OFF[cyl]) % 720 + 720) % 720; }
+  function strokeOf(cyl, th) { return Math.floor(localA(cyl, th) / 180) % 4; }
+
+  /* ---------- 状态 ---------- */
+  var state = {
+    theta: 20,
+    playing: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    speed: 1,
+    throttle: 0.35,
+    follow: 0,
+    az: -0.42, el: 0.26,
+    zoom: 1
+  };
+  function rpm() { return Math.round(800 + state.throttle * 5000); }
+
+  /* 活塞几何: 曲轴半径 R, 连杆长 ROD, 曲轴中心高 CY */
+  var R = 0.42, ROD = 1.05, CY = -0.55;
+  function pinY(aDeg) {
+    var a = aDeg * D2R, s = R * Math.sin(a);
+    return CY + R * Math.cos(a) + Math.sqrt(ROD * ROD - s * s);
+  }
+  function heightFrac(aDeg) {  // 1=上止点 0=下止点
+    return (pinY(aDeg) - pinY(180)) / (pinY(0) - pinY(180));
+  }
+  function volAt(aDeg) { return 0.12 + (1 - heightFrac(aDeg)) * 0.88; }  // 归一化容积
+  function pressAt(aDeg) {  // 归一化压力 (大气压=1), 简化模型
+    var a = ((aDeg % 720) + 720) % 720, V = volAt(a);
+    if (a < 180) return 1.0;                                        // 进气
+    if (a < 360) return Math.pow(volAt(180) / V, 1.32);             // 压缩
+    if (a < 540) return 55 * Math.pow(0.12 / V, 1.25);              // 做功膨胀
+    return 1.15;                                                    // 排气
+  }
+  function valveLift(cyl, th, exhaust) {
+    var a = localA(cyl, th);
+    if (!exhaust && a < 180) return Math.sin(Math.PI * a / 180) * 0.2;
+    if (exhaust && a >= 540) return Math.sin(Math.PI * (a - 540) / 180) * 0.2;
+    return 0;
+  }
+
+  /* ---------- 极简 3D 渲染器 ---------- */
+  var faces = [];
+  function F(pts, fill, opt) {
+    opt = opt || {};
+    faces.push({ pts: pts, fill: fill, a: opt.a != null ? opt.a : 1, dash: !!opt.dash, nofill: !!opt.nofill, lw: opt.lw || 1.4 });
+  }
+  function obox(c, u, v, w, hu, hv, hw, fill, opt) {
+    function P(su, sv, sw) {
+      return [c[0] + u[0]*su*hu + v[0]*sv*hv + w[0]*sw*hw,
+              c[1] + u[1]*su*hu + v[1]*sv*hv + w[1]*sw*hw,
+              c[2] + u[2]*su*hu + v[2]*sv*hv + w[2]*sw*hw];
+    }
+    var A=P(-1,-1,-1), B=P(1,-1,-1), C=P(1,1,-1), D=P(-1,1,-1),
+        E=P(-1,-1,1), G=P(1,-1,1), H=P(1,1,1), I=P(-1,1,1);
+    F([A,B,C,D], fill, opt); F([E,G,H,I], fill, opt);
+    F([A,B,G,E], fill, opt); F([D,C,H,I], fill, opt);
+    F([A,D,I,E], fill, opt); F([B,C,H,G], fill, opt);
+  }
+  function box(cx, cy, cz, sx, sy, sz, fill, opt) {
+    obox([cx,cy,cz], [1,0,0],[0,1,0],[0,0,1], sx/2, sy/2, sz/2, fill, opt);
+  }
+  function prismZ(cx, cy, cz, len, r, rot, fill, opt, n) {
+    n = n || 18;
+    var ringA = [], ringB = [], i, a, x, y;
+    for (i = 0; i < n; i++) {
+      a = rot + i / n * TAU; x = cx + r * Math.cos(a); y = cy + r * Math.sin(a);
+      ringA.push([x, y, cz - len/2]); ringB.push([x, y, cz + len/2]);
+    }
+    for (i = 0; i < n; i++) {
+      var j = (i + 1) % n;
+      F([ringA[i], ringA[j], ringB[j], ringB[i]], fill, opt);
+    }
+    F(ringA, fill, opt); F(ringB, fill, opt);
+  }
+  function prismY(cx, cy, cz, len, r, fill, opt, n) {
+    n = n || 18;
+    var ringA = [], ringB = [], i, a, x, z;
+    for (i = 0; i < n; i++) {
+      a = i / n * TAU; x = cx + r * Math.cos(a); z = cz + r * Math.sin(a);
+      ringA.push([x, cy - len/2, z]); ringB.push([x, cy + len/2, z]);
+    }
+    for (i = 0; i < n; i++) {
+      var j = (i + 1) % n;
+      F([ringA[i], ringA[j], ringB[j], ringB[i]], fill, opt);
+    }
+    F(ringA, fill, opt); F(ringB, fill, opt);
+  }
+  function spoke(cx, cy, z, r, ang, fill) {
+    var u = [Math.cos(ang), Math.sin(ang), 0], v = [-Math.sin(ang), Math.cos(ang), 0];
+    obox([cx + u[0] * r * 0.5, cy + u[1] * r * 0.5, z], u, v, [0,0,1], r * 0.5, r * 0.16, 0.03, fill);
+    obox([cx - u[0] * r * 0.5, cy - u[1] * r * 0.5, z], u, v, [0,0,1], r * 0.5, r * 0.16, 0.03, fill);
+  }
+
+  var view = { cx: 0, cy: 0, s: 40 };
+  function project(p) {
+    var ca = Math.cos(state.az), sa = Math.sin(state.az);
+    var x1 = p[0]*ca + p[2]*sa, z1 = -p[0]*sa + p[2]*ca;
+    var ce = Math.cos(state.el), se = Math.sin(state.el);
+    var y2 = p[1]*ce - z1*se, z2 = p[1]*se + z1*ce;
+    return [view.cx + x1 * view.s, view.cy - y2 * view.s, z2];
+  }
+  function shade(hex, f) {
+    var n = parseInt(hex.slice(1), 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    function cl(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+    if (f >= 1) { var t = Math.min(1, f - 1); r += (255 - r) * t; g += (255 - g) * t; b += (255 - b) * t; }
+    else { r *= f; g *= f; b *= f; }
+    return "rgb(" + cl(r) + "," + cl(g) + "," + cl(b) + ")";
+  }
+
+  /* ---------- 场景 ---------- */
+  var HEAD_Y = 1.62;   // 燃烧室顶 (缸盖下平面)
+  var anchors = {};
+  function buildScene() {
+    faces = [];
+    var P = palette(), G = P.greys;
+    var th = state.theta, fol = state.follow, zf = CZ[fol];
+    var la = localA(fol, th), stroke = Math.floor(la / 180) % 4;
+
+    /* 缸体 (幽灵虚线) + 油底壳 */
+    box(0, 0.72, 0, 1.8, 2.1, 6.7, P.ghost, { dash: true });
+    box(0, -1.18, 0, 1.5, 0.5, 6.0, G[2]);
+    anchors.block = [-0.92, 0.72, -1.4];
+
+    /* 曲轴主轴 + 飞轮 */
+    prismZ(0, CY, 0, 6.7, 0.15, -th * D2R, P.metal);
+    spoke(0, CY, 3.38, 0.34, -th * D2R, G[3]);
+    prismZ(0, CY, -3.55, 0.28, 1.02, -th * D2R, G[1]);
+    spoke(0, CY, -3.72, 0.9, -th * D2R, G[3]);
+    anchors.crank = [0, CY, 3.4];
+    anchors.flywheel = [0, CY + 0.6, -3.6];
+
+    /* 凸轮轴 (半速) + 缸盖 */
+    box(0, 1.86, 0, 1.8, 0.48, 6.7, G[0]);
+    var camA = -th * 0.5 * D2R;
+    prismZ(0, 2.48, 0, 6.7, 0.13, camA, P.metal);
+    spoke(0, 2.48, 3.38, 0.3, camA, G[3]);
+    anchors.cam = [0, 2.48, 3.4];
+
+    /* 进 / 排气歧管 */
+    box(-1.28, 1.98, 0, 0.52, 0.52, 6.2, G[1]);
+    box(1.28, 1.98, 0, 0.52, 0.52, 6.2, G[2]);
+    anchors.manifold = [-1.28, 1.98, 1.4];
+
+    /* 四个气缸 */
+    for (var c = 0; c < 4; c++) {
+      var z = CZ[c], a = localA(c, th), ar = a * D2R;
+      /* 缸筒 (半透, 看得见活塞) */
+      prismY(0, 0.85, z, 1.6, 0.58, G[0], { a: 0.30 });
+      /* 曲柄销 + 曲柄臂 */
+      var px = R * Math.sin(ar), py = CY + R * Math.cos(ar);
+      prismZ(px, py, z, 0.34, 0.13, 0, P.dark);
+      obox([(0 + px) / 2, (CY + py) / 2, z],
+        [px, py - CY, 0].map(function (v, i2) { var L = Math.hypot(px, py - CY) || 1; return v / L; }),
+        [-(py - CY), px, 0].map(function (v) { var L = Math.hypot(px, py - CY) || 1; return v / L; }),
+        [0, 0, 1], Math.hypot(px, py - CY) / 2 + 0.1, 0.1, 0.1, G[2]);
+      /* 连杆: 曲柄销 -> 活塞销 */
+      var pin = pinY(a), dx = 0 - px, dy = pin - py, dl = Math.hypot(dx, dy);
+      var ru = [dx / dl, dy / dl, 0], rv = [-ru[1], ru[0], 0];
+      obox([(px + 0) / 2, (py + pin) / 2, z], ru, rv, [0, 0, 1], dl / 2, 0.085, 0.085, c === fol ? G[3] : G[2]);
+      /* 活塞 */
+      prismY(0, pin + 0.26, z, 0.5, 0.54, c === fol ? G[1] : G[0]);
+      box(0, pin + 0.53, z, 1.0, 0.07, 1.0, G[2]);
+      /* 气门: 左进右排, 升程由凸轮决定 */
+      var li = valveLift(c, th, false), le = valveLift(c, th, true);
+      prismY(-0.3, 2.02 - li / 2, z, 0.85 - li, 0.05, P.metal);
+      prismY(-0.3, HEAD_Y - li + 0.03, z, 0.07, 0.17, G[3]);
+      prismY(0.3, 2.02 - le / 2, z, 0.85 - le, 0.05, P.metal);
+      prismY(0.3, HEAD_Y - le + 0.03, z, 0.07, 0.17, G[3]);
+      if (c === fol) {
+        anchors.piston = [0, pin + 0.26, z];
+        anchors.rod = [px / 2, (py + pin) / 2, z];
+        anchors.valveIn = [-0.3, HEAD_Y - li, z];
+        anchors.valveOut = [0.3, HEAD_Y - le, z];
+      }
+    }
+
+    /* 跟随缸: 燃烧室气体 (按冲程着色) + 火花塞 */
+    var topY = pinY(la) + 0.57;
+    var gasFill = ["#7fa8cc", "#8fc4b8", "#e08a5a", "#a8b39a"][stroke];
+    box(0, (topY + HEAD_Y) / 2, zf, 1.02, Math.max(0.05, HEAD_Y - topY), 1.02, gasFill, { a: stroke === 2 ? 0.75 : 0.45, lw: 1 });
+    prismY(0, 2.0, zf, 0.55, 0.09, P.dark);
+    box(0, 2.32, zf, 0.3, 0.12, 0.3, G[3]);
+    anchors.spark = [0, 2.05, zf];
+    if (la >= 348 && la <= 374) {  // 点火火花
+      box(0, HEAD_Y - 0.1, zf, 0.07, 0.24, 0.07, "#f2b138", { a: 0.95, lw: 1 });
+      box(0, HEAD_Y - 0.1, zf, 0.26, 0.06, 0.06, "#f2b138", { a: 0.8, lw: 1 });
+      box(0, HEAD_Y - 0.1, zf, 0.06, 0.06, 0.26, "#f2b138", { a: 0.8, lw: 1 });
+    }
+  }
+
+  /* ---------- 画布 ---------- */
+  var stageEl = q("eStage");
+  var viewCv = q("eView"), leadersCv = q("eLeaders");
+  var vctx = viewCv.getContext("2d"), lctx = leadersCv.getContext("2d");
+  var CW = 0, CH = 0;
+  function fitCanvas(cv, ctx) {
+    var r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    return [r.width, r.height];
+  }
+  function fitStage() {
+    var a = fitCanvas(viewCv, vctx); fitCanvas(leadersCv, lctx);
+    CW = a[0]; CH = a[1];
+    view.cx = CW / 2; view.cy = CH * 0.56;
+    view.s = Math.min(CW / 11.6, CH / 7.6) * state.zoom;
+  }
+
+  function render() {
+    var P = palette();
+    buildScene();
+    vctx.clearRect(0, 0, CW, CH);
+    vctx.strokeStyle = P.grid; vctx.lineWidth = 1; vctx.beginPath();
+    var g;
+    for (g = 0.5; g < CW; g += 26) { vctx.moveTo(g, 0); vctx.lineTo(g, CH); }
+    for (g = 0.5; g < CH; g += 26) { vctx.moveTo(0, g); vctx.lineTo(CW, g); }
+    vctx.stroke();
+
+    var proj = faces.map(function (f) {
+      var pts = f.pts.map(project);
+      var z = 0; pts.forEach(function (p) { z += p[2]; }); z /= pts.length;
+      var p0 = pts[0], p1 = pts[1], p2 = pts[2];
+      var ux = p1[0]-p0[0], uy = p1[1]-p0[1], vx = p2[0]-p0[0], vy = p2[1]-p0[1];
+      var nz = ux * vy - uy * vx;
+      var shadeF = 1;
+      if (f.fill && f.fill.charAt(0) === "#") {
+        var horiz = Math.abs(nz) / ((Math.hypot(ux, uy) * Math.hypot(vx, vy)) || 1);
+        shadeF = 0.86 + 0.22 * Math.min(1, Math.abs(horiz));
+      }
+      return { pts: pts, z: z, f: f, shadeF: shadeF };
+    });
+    proj.sort(function (a, b) { return a.z - b.z; });
+    proj.forEach(function (it) {
+      var f = it.f, pts = it.pts;
+      vctx.beginPath();
+      pts.forEach(function (p, idx) { idx === 0 ? vctx.moveTo(p[0], p[1]) : vctx.lineTo(p[0], p[1]); });
+      vctx.closePath();
+      if (!f.nofill) {
+        vctx.globalAlpha = f.a;
+        vctx.fillStyle = f.fill.charAt(0) === "#" ? shade(f.fill, it.shadeF) : f.fill;
+        vctx.fill();
+        vctx.globalAlpha = 1;
+      }
+      vctx.strokeStyle = P.ink; vctx.lineWidth = f.lw;
+      vctx.setLineDash(f.dash ? [5, 4] : []);
+      vctx.globalAlpha = f.dash ? 0.55 : 0.9;
+      vctx.stroke();
+      vctx.setLineDash([]); vctx.globalAlpha = 1;
+    });
+    drawLeaders(P);
+  }
+
+  /* ---------- 编号气泡标注 ---------- */
+  var LABELS = [
+    { id: "cam",      n: 1,  name: "凸轮轴",     note: "转速是曲轴的一半，凸轮顶开气门", side: "R" },
+    { id: "valveIn",  n: 2,  name: "进气门",     note: "只在进气冲程打开，放混合气进来", side: "R" },
+    { id: "spark",    n: 3,  name: "火花塞",     note: "压缩末尾跳火，点燃混合气", side: "R" },
+    { id: "valveOut", n: 4,  name: "排气门",     note: "只在排气冲程打开，放废气出去", side: "R" },
+    { id: "manifold", n: 5,  name: "进气歧管",   note: "把油气混合气分送到四个气缸", side: "R" },
+    { id: "piston",   n: 6,  name: "活塞",       note: "在气缸里上下往复，承受爆发压力", side: "L" },
+    { id: "rod",      n: 7,  name: "连杆",       note: "把活塞的直线运动传给曲轴", side: "L" },
+    { id: "crank",    n: 8,  name: "曲轴",       note: "把往复运动变成旋转，输出动力", side: "L" },
+    { id: "flywheel", n: 9,  name: "飞轮",       note: "靠惯性带着曲轴转过没有出力的冲程", side: "L" },
+    { id: "block",    n: 10, name: "气缸体",     note: "四个气缸并排铸在里面", side: "L" }
+  ];
+  var HOT = { 0: ["valveIn", "manifold"], 1: ["piston"], 2: ["spark", "piston"], 3: ["valveOut"] };
+  var balloonEls = {};
+  (function () {
+    var holder = q("eBalloons");
+    LABELS.forEach(function (L) {
+      var d = document.createElement("div");
+      d.className = "balloon"; d.textContent = L.n;
+      holder.appendChild(d); balloonEls[L.id] = d;
+    });
+    var ol = q("ePartsList");
+    LABELS.slice().sort(function (a, b) { return a.n - b.n; }).forEach(function (L) {
+      var li = document.createElement("li");
+      li.innerHTML = "<span class='n'>" + L.n + "</span><span>" + L.name + "<small>" + L.note + "</small></span>";
+      ol.appendChild(li);
+    });
+  })();
+  function drawLeaders(P) {
+    lctx.clearRect(0, 0, CW, CH);
+    if (CW < 760) return;
+    var hot = HOT[strokeOf(state.follow, state.theta)] || [];
+    ["L", "R"].forEach(function (side) {
+      var items = LABELS.filter(function (L) { return L.side === side && anchors[L.id]; }).map(function (L) {
+        return { L: L, p: project(anchors[L.id]) };
+      });
+      items.sort(function (a, b) { return a.p[1] - b.p[1]; });
+      var top = 34, bot = CH - 30, step = items.length > 1 ? (bot - top) / (items.length - 1) : 0;
+      items.forEach(function (it, idx) {
+        var by = top + step * idx;
+        var bx = side === "L" ? 26 : CW - 26;
+        var el = balloonEls[it.L.id];
+        el.style.left = bx + "px"; el.style.top = by + "px";
+        el.classList.toggle("hot", hot.indexOf(it.L.id) >= 0);
+        lctx.beginPath();
+        lctx.moveTo(bx + (side === "L" ? 16 : -16), by);
+        lctx.lineTo(it.p[0], it.p[1]);
+        lctx.strokeStyle = P.ink; lctx.globalAlpha = 0.65; lctx.lineWidth = 1.1; lctx.stroke();
+        lctx.globalAlpha = 1;
+        lctx.beginPath(); lctx.arc(it.p[0], it.p[1], 2.6, 0, TAU);
+        lctx.fillStyle = P.ink; lctx.fill();
+      });
+    });
+  }
+
+  /* ---------- 周期图: 四缸 × 四冲程 ---------- */
+  var chartCv = q("eChart"), cctx = chartCv.getContext("2d");
+  var chartGeom = null;
+  function fitChart() {
+    var r = chartCv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+    chartCv.width = Math.round(r.width * d); chartCv.height = Math.round(168 * d);
+    chartCv.style.height = "168px";
+    cctx.setTransform(d, 0, 0, d, 0, 0);
+    chartGeom = { w: r.width, h: 168, x0: 52, x1: r.width - 32, y0: 24, rowH: 26, gap: 8 };
+  }
+  function drawChart() {
+    if (!chartGeom) fitChart();
+    var P = palette(), gm = chartGeom, ink = P.ink;
+    cctx.clearRect(0, 0, gm.w, gm.h);
+    for (var c = 0; c < 4; c++) {
+      var y = gm.y0 + c * (gm.rowH + gm.gap);
+      cctx.font = "11px 'Noto Sans SC', sans-serif";
+      cctx.fillStyle = ink; cctx.globalAlpha = 0.8;
+      cctx.fillText("缸 " + (c + 1), 8, y + gm.rowH / 2 + 4);
+      cctx.globalAlpha = 1;
+      cctx.fillStyle = ink; cctx.globalAlpha = 0.07;
+      cctx.fillRect(gm.x0, y, gm.x1 - gm.x0, gm.rowH);
+      cctx.globalAlpha = 1;
+      for (var s = 0; s < 4; s++) {
+        var start = ((s * 180 - OFF[c]) % 720 + 720) % 720;
+        var xA = gm.x0 + (gm.x1 - gm.x0) * start / 720;
+        var xB = gm.x0 + (gm.x1 - gm.x0) * (start + 180) / 720;
+        var cur = strokeOf(c, state.theta) === s;
+        cctx.fillStyle = strokeColor(s);
+        cctx.globalAlpha = cur ? 0.95 : 0.4;
+        cctx.fillRect(xA, y, xB - xA, gm.rowH);
+        cctx.globalAlpha = 1;
+        cctx.strokeStyle = ink; cctx.lineWidth = 1.1;
+        cctx.strokeRect(xA, y, xB - xA, gm.rowH);
+        cctx.font = "10.5px 'Noto Sans SC', sans-serif";
+        cctx.fillStyle = ink; cctx.globalAlpha = cur ? 1 : 0.55;
+        cctx.fillText(STROKES[s].name, xA + 6, y + gm.rowH / 2 + 4);
+        cctx.globalAlpha = 1;
+      }
+    }
+    cctx.font = "11px 'IBM Plex Mono', monospace";
+    cctx.fillStyle = ink; cctx.globalAlpha = 0.6;
+    for (var a = 0; a <= 720; a += 180) {
+      var tx = gm.x0 + (gm.x1 - gm.x0) * a / 720;
+      cctx.fillText(a + "°", tx - 10, 15);
+    }
+    cctx.globalAlpha = 1;
+    var px = gm.x0 + (gm.x1 - gm.x0) * (((state.theta % 720) + 720) % 720) / 720;
+    cctx.beginPath(); cctx.moveTo(px, 18); cctx.lineTo(px, gm.h - 6);
+    cctx.strokeStyle = "#c0452f"; cctx.lineWidth = 2; cctx.stroke();
+    cctx.beginPath(); cctx.moveTo(px - 5, 18); cctx.lineTo(px + 5, 18); cctx.lineTo(px, 25); cctx.closePath();
+    cctx.fillStyle = "#c0452f"; cctx.fill();
+  }
+  var scrubbing = false;
+  function chartTheta(ev) {
+    var r = chartCv.getBoundingClientRect(), gm = chartGeom;
+    var f = (ev.clientX - r.left - gm.x0) / (gm.x1 - gm.x0);
+    return Math.max(0, Math.min(719.9, f * 720));
+  }
+  chartCv.addEventListener("pointerdown", function (ev) {
+    scrubbing = true; chartCv.setPointerCapture(ev.pointerId);
+    state.theta = chartTheta(ev);
+  });
+  chartCv.addEventListener("pointermove", function (ev) { if (scrubbing) state.theta = chartTheta(ev); });
+  chartCv.addEventListener("pointerup", function () { scrubbing = false; });
+
+  /* ---------- P-V 图 ---------- */
+  var pvCv = q("ePv"), pctx = pvCv.getContext("2d");
+  function drawPV() {
+    var r = pvCv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+    if (r.width > 10) {
+      pvCv.width = Math.round(r.width * d); pvCv.height = Math.round(r.width * 0.686 * d);
+      pvCv.style.height = (r.width * 0.686) + "px";
+    }
+    pctx.setTransform(d, 0, 0, d, 0, 0);
+    var W = pvCv.width / d, H = pvCv.height / d;
+    var P = palette(), ink = P.ink;
+    pctx.clearRect(0, 0, W, H);
+    var x0 = 34, x1 = W - 10, y0 = 14, y1 = H - 24;
+    function X(v) { return x0 + (x1 - x0) * v / 1.08; }
+    function Y(p) { return y1 - (y1 - y0) * Math.min(p, 60) / 60; }
+    pctx.strokeStyle = ink; pctx.lineWidth = 1.3;
+    pctx.beginPath(); pctx.moveTo(x0, y0); pctx.lineTo(x0, y1); pctx.lineTo(x1, y1); pctx.stroke();
+    pctx.font = "10.5px 'IBM Plex Mono', monospace"; pctx.fillStyle = ink; pctx.globalAlpha = 0.7;
+    pctx.fillText("容积 V →", (x0 + x1) / 2 - 24, y1 + 16);
+    pctx.fillText("P", 22, y0 + 2);
+    pctx.fillText("小", X(0.12) - 4, y1 + 16);
+    pctx.fillText("大", x1 - 12, y1 + 16);
+    pctx.globalAlpha = 1;
+    for (var s = 0; s < 4; s++) {
+      pctx.beginPath();
+      for (var k = 0; k <= 40; k++) {
+        var a = s * 180 + k / 40 * 180;
+        var px2 = X(volAt(a)), py2 = Y(pressAt(a));
+        k === 0 ? pctx.moveTo(px2, py2) : pctx.lineTo(px2, py2);
+      }
+      pctx.strokeStyle = strokeColor(s); pctx.lineWidth = 2; pctx.stroke();
+    }
+    var la2 = localA(state.follow, state.theta);
+    pctx.beginPath(); pctx.arc(X(volAt(la2)), Y(pressAt(la2)), 4.5, 0, TAU);
+    pctx.fillStyle = "#c0452f"; pctx.fill();
+    pctx.beginPath(); pctx.arc(X(volAt(la2)), Y(pressAt(la2)), 4.5, 0, TAU);
+    pctx.strokeStyle = ink; pctx.lineWidth = 1.2; pctx.stroke();
+  }
+
+  /* ---------- 转速表 ---------- */
+  var gaugePt = null;
+  (function buildGauge() {
+    var arc = q("eGaugeArc"), ticks = q("eGaugeTicks");
+    var P = palette();
+    function pt2(v, r) {
+      var a = Math.PI * 0.75 - v * Math.PI * 1.5;
+      return [59 + r * Math.cos(a), 66 - r * Math.sin(a)];
+    }
+    var dAttr = "";
+    for (var k = 0; k <= 40; k++) {
+      var p = pt2(k / 40, 46);
+      dAttr += (k === 0 ? "M" : "L") + p[0].toFixed(1) + " " + p[1].toFixed(1) + " ";
+    }
+    arc.setAttribute("d", dAttr);
+    arc.setAttribute("stroke", P.ink);
+    var html = "";
+    var marks = [0, 1, 2, 3, 4, 5, 6];
+    for (var i = 0; i < marks.length; i++) {
+      var v = marks[i] / 6;
+      var a1 = pt2(v, 46), a2 = pt2(v, 39), tp = pt2(v, 29);
+      html += "<line x1='" + a1[0] + "' y1='" + a1[1] + "' x2='" + a2[0] + "' y2='" + a2[1] + "' stroke='" + P.ink + "' stroke-width='1.4'/>" +
+        "<text x='" + tp[0] + "' y='" + (tp[1] + 3) + "' text-anchor='middle' font-size='8' fill='" + P.ink + "' font-family='IBM Plex Mono, monospace'>" + marks[i] + "</text>";
+    }
+    ticks.innerHTML = html;
+    q("eNeedle").setAttribute("stroke", "#c0452f");
+    root.querySelector("#eGauge circle").setAttribute("fill", P.ink);
+    q("eGaugeUnit").setAttribute("fill", P.ink);
+    gaugePt = pt2;
+  })();
+  function updateGauge() {
+    if (!gaugePt) return;
+    var v = rpm() / 6000, p = gaugePt(v, 34);
+    var n = q("eNeedle");
+    n.setAttribute("x2", p[0]); n.setAttribute("y2", p[1]);
+  }
+
+  /* ---------- 视角拖动 ---------- */
+  var orbiting = null;
+  stageEl.addEventListener("pointerdown", function (ev) {
+    orbiting = { x: ev.clientX, y: ev.clientY };
+    stageEl.setPointerCapture(ev.pointerId);
+  });
+  stageEl.addEventListener("pointermove", function (ev) {
+    if (!orbiting) return;
+    state.az += (ev.clientX - orbiting.x) * 0.008;
+    state.el = Math.max(-0.15, Math.min(1.1, state.el + (ev.clientY - orbiting.y) * 0.006));
+    orbiting = { x: ev.clientX, y: ev.clientY };
+  });
+  stageEl.addEventListener("pointerup", function () { orbiting = null; });
+  stageEl.addEventListener("wheel", function (ev) {
+    ev.preventDefault();
+    state.zoom = Math.max(0.6, Math.min(1.8, state.zoom * (ev.deltaY < 0 ? 1.08 : 0.93)));
+    fitStage();
+  }, { passive: false });
+
+  /* ---------- 控件 ---------- */
+  var btnPlay = q("eBtnPlay");
+  function setPlaying(on) {
+    state.playing = on;
+    btnPlay.innerHTML = on ? "❚❚ 暂停" : "▶ 运行";
+    btnPlay.setAttribute("aria-label", on ? "暂停" : "运行");
+    q("eStRun").textContent = on ? "运行中" : "已暂停";
+  }
+  btnPlay.addEventListener("click", function () { setPlaying(!state.playing); });
+  function stepStroke(dir) {
+    var t = ((state.theta % 720) + 720) % 720;
+    var cur = Math.floor(t / 180);
+    var target;
+    if (dir > 0) target = (cur + 1) * 180 + 0.01;
+    else target = (t - cur * 180 < 1 && t > 0) ? (cur - 1) * 180 + 0.01 : cur * 180 + 0.01;
+    state.theta = ((target % 720) + 720) % 720;
+    setPlaying(false);
+  }
+  q("eBtnNext").addEventListener("click", function () { stepStroke(1); });
+  q("eBtnPrev").addEventListener("click", function () { stepStroke(-1); });
+  root.querySelectorAll(".cyl-picker button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.follow = parseInt(b.getAttribute("data-cyl"), 10);
+      root.querySelectorAll(".cyl-picker button").forEach(function (x) {
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      });
+      q("eStFollow").textContent = "第 " + (state.follow + 1) + " 缸";
+    });
+  });
+  root.querySelectorAll(".speed-row button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.speed = parseFloat(b.getAttribute("data-speed"));
+      root.querySelectorAll(".speed-row button").forEach(function (x) {
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      });
+    });
+  });
+  var thr = q("eThrottle");
+  thr.addEventListener("input", function () {
+    state.throttle = thr.value / 100;
+    q("eThrottleVal").textContent = rpm() + " rpm";
+  });
+  function setLayout(fig) {
+    root.classList.toggle("layout-figure", fig);
+    q("eBtnSheet").setAttribute("aria-pressed", fig ? "false" : "true");
+    q("eBtnFigure").setAttribute("aria-pressed", fig ? "true" : "false");
+    if (active) requestAnimationFrame(function () { fitStage(); fitChart(); drawPV(); });
+  }
+  q("eBtnSheet").addEventListener("click", function () { setLayout(false); });
+  q("eBtnFigure").addEventListener("click", function () { setLayout(true); });
+  if (new URLSearchParams(location.search).get("layout") === "figure") setLayout(true);
+
+  /* ---------- 文案与读数刷新 ---------- */
+  var elTheta = q("eThetaRead"), elRoTheta = q("eRoTheta"),
+      elRoRpm = q("eRoRpm"), elRoCam = q("eRoCam"), elRoWithin = q("eRoWithin"),
+      elPhaseName = q("ePhaseName"), elPhaseNick = q("ePhaseNick"),
+      elPhaseDesc = q("ePhaseDesc"),
+      elChipText = q("eChipText"), elChipDot = q("eChipDot");
+  var lastStroke = -1, lastFollow = -1;
+  function refreshText() {
+    var la = localA(state.follow, state.theta);
+    var s = Math.floor(la / 180) % 4;
+    var deg = Math.round(((state.theta % 720) + 720) % 720);
+    elTheta.textContent = deg + "°";
+    elRoTheta.textContent = deg + "°";
+    elRoRpm.textContent = rpm() + " rpm";
+    elRoCam.textContent = Math.round(rpm() / 2) + " rpm";
+    elRoWithin.textContent = Math.round(la - s * 180) + "° / 180°";
+    if (s !== lastStroke || state.follow !== lastFollow) {
+      lastStroke = s; lastFollow = state.follow;
+      elPhaseName.textContent = STROKES[s].name;
+      elPhaseNick.textContent = "第 " + (s + 1) + " / 4 冲程 · " + STROKES[s].nick;
+      elPhaseDesc.textContent = STROKES[s].desc;
+      elChipText.textContent = "缸 " + (state.follow + 1) + " · " + STROKES[s].name;
+      elChipDot.style.background = strokeColor(s);
+    }
+    updateGauge();
+  }
+
+  /* ---------- 主循环: 只推进 theta; 仅在本机激活时运行 ---------- */
+  var active = false, rafOn = false, lastT = null;
+  function loop(ts) {
+    if (!active) { rafOn = false; return; }
+    if (lastT == null) lastT = ts;
+    var dt = Math.min(0.05, (ts - lastT) / 1000); lastT = ts;
+    if (state.playing && !scrubbing) {
+      state.theta = (state.theta + (26 + state.throttle * 70) * state.speed * dt) % 720;
+    }
+    render(); drawChart(); drawPV(); refreshText();
+    requestAnimationFrame(loop);
+  }
+  function startLoop() {
+    if (!rafOn) { rafOn = true; lastT = null; requestAnimationFrame(loop); }
+  }
+  window.addEventListener("resize", function () {
+    if (!active) return;
+    fitStage(); fitChart(); drawPV();
+  });
+
+  window.MACHINES = window.MACHINES || {};
+  window.MACHINES.engine = {
+    activate: function () {
+      active = true;
+      fitStage(); fitChart();
+      setPlaying(state.playing);
+      refreshText();
+      q("eThrottleVal").textContent = rpm() + " rpm";
+      startLoop();
+    },
+    deactivate: function () { active = false; }
+  };
+  refreshText();
+  q("eThrottleVal").textContent = rpm() + " rpm";
+})();
+</script>
+
+<script>
+"use strict";
+/* ============================================================
+   激光打印机：静电成像六步 —— 全部运动只由鼓转角 theta (0..360) 决定
+   自写极简 3D：正交投影 + 画家算法 + 墨线描边
+   ============================================================ */
+(function () {
+  var root = document.getElementById("machine-printer");
+  function q(id) { return root.querySelector("#" + id); }
+  var TAU = Math.PI * 2, D2R = Math.PI / 180;
+
+  var darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
+  function palette() {
+    if (darkMQ.matches) return {
+      paper:"#16181c", grid:"#23262c", ink:"#dde1e7", faint:"#767e89",
+      ghost:"rgba(190,198,208,0.10)", glass:"rgba(160,190,220,0.10)",
+      greys:["#565d66","#49505a","#3d434c","#31363e"],
+      metal:"#6a727d", dark:"#2b3037", belt:"#22252a", toner:"#c8ccd2", paperF:"#e8e6df"
+    };
+    return {
+      paper:"#ffffff", grid:"#e6e3d6", ink:"#22262d", faint:"#9aa0a8",
+      ghost:"rgba(70,80,95,0.07)", glass:"rgba(90,130,170,0.10)",
+      greys:["#d6dade","#c3c8cd","#aeb4ba","#9aa1a8"],
+      metal:"#bcc1c7", dark:"#3c4148", belt:"#3c4148", toner:"#2e3238", paperF:"#fdfcf7"
+    };
+  }
+  var PHASES = [
+    { name:"充电", nick:"铺电", css:"--ph-charge",
+      desc:"充电辊贴着感光鼓滚过，给整个鼓面均匀铺上一层负电，电位拉到约 −600 V。就像先把黑板擦干净、刷匀底色，后面才好往上写字。" },
+    { name:"曝光", nick:"写潜影", css:"--ph-expose",
+      desc:"激光束由旋转多边镜扫过鼓面，照到的地方电位掉到约 −120 V，没照到的仍是 −600 V。鼓面上于是出现一张看不见的电位图——潜影，字和图都在里面了。" },
+    { name:"显影", nick:"沾碳粉", css:"--ph-develop",
+      desc:"显影辊把带负电的碳粉送到鼓面。碳粉被电位高的空白区推开、被电位低的图像区吸住，潜影第一次现形：鼓面上出现一幅碳粉画。" },
+    { name:"转印", nick:"搬到纸上", css:"--ph-transfer",
+      desc:"纸从鼓和转印辊之间穿过。转印辊带正电，隔着纸把鼓面上的碳粉吸下来，碳粉画整体搬到纸面上——但这时粉只是浮在纸上，一摸就花。" },
+    { name:"定影", nick:"加热压牢", css:"--ph-fuse",
+      desc:"纸穿过定影组件：加热辊约 180 °C 把碳粉熔化，加压辊把它压进纸纤维里。冷却后字迹牢牢长在纸上，这才是我们拿到的打印成品。" },
+    { name:"清洁", nick:"刮净重来", css:"--ph-clean",
+      desc:"转印后鼓面还残留少量碳粉，清洁刮板把它刮进废粉仓，鼓面恢复干净。转回充电辊下面，下一页的六步重新开始——打印机就是这样一圈一圈印的。" }
+  ];
+  function phaseColor(i) {
+    return getComputedStyle(document.documentElement).getPropertyValue(PHASES[i].css).trim();
+  }
+  function phaseOf(th) { return Math.floor(((th % 360) + 360) % 360 / 60) % 6; }
+
+  /* ---------- 状态 ---------- */
+  var state = {
+    theta: 30,
+    playing: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    speed: 1,
+    throttle: 0.35,
+    follow: 0,            // 0=图像区 1=空白区
+    az: -0.42, el: 0.26,
+    zoom: 1
+  };
+  function ppm() { return Math.round(8 + state.throttle * 37); }
+  function potentialAt(c, blank) {  // 鼓面电位 (V, 负值), c: 0..360
+    c = ((c % 360) + 360) % 360;
+    if (c < 60)  return -80 - (520) * (c / 60);                    // 充电: -80 -> -600
+    if (c < 120) return blank ? -600 : -600 + 480 * ((c - 60) / 60); // 曝光: 图像区 -> -120
+    if (c < 180) return blank ? -600 : -120;                      // 显影
+    if (c < 240) return blank ? -560 : -160;                      // 转印后
+    if (c < 300) return -120;                                     // 定影期间鼓面待清洁
+    return -80;                                                   // 清洁后残余电位
+  }
+  function paperPosText(th) {
+    var t = ((th % 360) + 360) % 360;
+    if (t < 110) return "进纸中";
+    if (t < 175) return "对位待转印";
+    if (t < 240) return "转印中";
+    if (t < 300) return "送往定影";
+    return "定影 · 出纸";
+  }
+  function paperCX(th) {  // 纸张中心 x, 随 theta 走完纸路
+    var t = ((th % 360) + 360) % 360;
+    if (t < 180) return -3.9 + (t / 180) * 3.1;        // -3.9 -> -0.8 (转印位)
+    return -0.8 + ((t - 180) / 180) * 5.1;             // -0.8 -> 4.3 (过定影出纸)
+  }
+  function paperCY(th) {
+    var t = ((th % 360) + 360) % 360;
+    return t < 255 ? -0.28 : -0.28 + Math.min(1, (t - 255) / 60) * 0.35;
+  }
+
+  /* ---------- 极简 3D 渲染器 ---------- */
+  var faces = [];
+  function F(pts, fill, opt) {
+    opt = opt || {};
+    faces.push({ pts: pts, fill: fill, a: opt.a != null ? opt.a : 1, dash: !!opt.dash, nofill: !!opt.nofill, lw: opt.lw || 1.4 });
+  }
+  function obox(c, u, v, w, hu, hv, hw, fill, opt) {
+    function P(su, sv, sw) {
+      return [c[0] + u[0]*su*hu + v[0]*sv*hv + w[0]*sw*hw,
+              c[1] + u[1]*su*hu + v[1]*sv*hv + w[1]*sw*hw,
+              c[2] + u[2]*su*hu + v[2]*sv*hv + w[2]*sw*hw];
+    }
+    var A=P(-1,-1,-1), B=P(1,-1,-1), C=P(1,1,-1), D=P(-1,1,-1),
+        E=P(-1,-1,1), G=P(1,-1,1), H=P(1,1,1), I=P(-1,1,1);
+    F([A,B,C,D], fill, opt); F([E,G,H,I], fill, opt);
+    F([A,B,G,E], fill, opt); F([D,C,H,I], fill, opt);
+    F([A,D,I,E], fill, opt); F([B,C,H,G], fill, opt);
+  }
+  function box(cx, cy, cz, sx, sy, sz, fill, opt) {
+    obox([cx,cy,cz], [1,0,0],[0,1,0],[0,0,1], sx/2, sy/2, sz/2, fill, opt);
+  }
+  /* 沿 Z 轴的棱柱 (辊子, 轴指向纸面深度) */
+  function prismZ(cx, cy, cz, len, r, rot, fill, opt, n) {
+    n = n || 18;
+    var ringA = [], ringB = [], i, a, x, y;
+    for (i = 0; i < n; i++) {
+      a = rot + i / n * TAU; x = cx + r * Math.cos(a); y = cy + r * Math.sin(a);
+      ringA.push([x, y, cz - len/2]); ringB.push([x, y, cz + len/2]);
+    }
+    for (i = 0; i < n; i++) {
+      var j = (i + 1) % n;
+      F([ringA[i], ringA[j], ringB[j], ringB[i]], fill, opt);
+    }
+    F(ringA, fill, opt); F(ringB, fill, opt);
+  }
+  /* 辊子端面辐条: 显示转动 */
+  function spoke(cx, cy, z, r, ang, fill) {
+    var u = [Math.cos(ang), Math.sin(ang), 0], v = [-Math.sin(ang), Math.cos(ang), 0];
+    obox([cx + u[0] * r * 0.5, cy + u[1] * r * 0.5, z], u, v, [0,0,1], r * 0.5, r * 0.16, 0.03, fill);
+    obox([cx - u[0] * r * 0.5, cy - u[1] * r * 0.5, z], u, v, [0,0,1], r * 0.5, r * 0.16, 0.03, fill);
+  }
+
+  var view = { cx: 0, cy: 0, s: 40 };
+  function project(p) {
+    var ca = Math.cos(state.az), sa = Math.sin(state.az);
+    var x1 = p[0]*ca + p[2]*sa, z1 = -p[0]*sa + p[2]*ca;
+    var ce = Math.cos(state.el), se = Math.sin(state.el);
+    var y2 = p[1]*ce - z1*se, z2 = p[1]*se + z1*ce;
+    return [view.cx + x1 * view.s, view.cy - y2 * view.s, z2];
+  }
+  function shade(hex, f) {
+    var n = parseInt(hex.slice(1), 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    function cl(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+    if (f >= 1) { var t = Math.min(1, f - 1); r += (255 - r) * t; g += (255 - g) * t; b += (255 - b) * t; }
+    else { r *= f; g *= f; b *= f; }
+    return "rgb(" + cl(r) + "," + cl(g) + "," + cl(b) + ")";
+  }
+
+  /* ---------- 场景常量 ---------- */
+  var DRUM = { x: -0.8, y: 0.95, r: 1.05, len: 1.7 };
+  var anchors = {};
+
+  function buildScene() {
+    faces = [];
+    var P = palette(), G = P.greys;
+    var th = state.theta, ph = phaseOf(th);
+    var rot = -th * D2R;   // 鼓顺时针转 (正视图)
+
+    /* 机壳 (幽灵虚线) */
+    box(0.2, 1.05, 0, 9.6, 5.5, 2.5, P.ghost, { dash: true });
+    box(0.2, -1.85, 0, 9.6, 0.24, 2.5, G[2]);
+    anchors.shell = [4.9, 2.4, 0];
+
+    /* ---- 激光扫描组件 (右上) ---- */
+    box(1.75, 3.45, 0, 2.5, 0.72, 1.7, G[0]);
+    box(1.75, 3.02, 0, 1.7, 0.16, 1.2, G[2]);
+    /* 多边镜: 在扫描组件下方小转盘, 转得比鼓快得多 */
+    var pmA = th * 6 * D2R;
+    obox([1.35, 3.0, 0], [Math.cos(pmA), Math.sin(pmA), 0], [-Math.sin(pmA), Math.cos(pmA), 0], [0,0,1],
+      0.3, 0.3, 0.14, P.metal);
+    anchors.laser = [2.6, 3.5, 0.6];
+    anchors.mirror = [1.35, 3.0, 0.3];
+
+    /* 激光束: 多边镜 -> 鼓面曝光点; 曝光步最亮, 其余步淡显 */
+    var sweep = ph === 1 ? ((th % 60) / 60 - 0.5) * 1.3 : Math.sin(th * D2R * 3) * 0.2;
+    var S = [1.3, 2.92, sweep * 0.4], T = [-0.12, 1.78, sweep];
+    var beamA = ph === 1 ? 0.95 : 0.22;
+    F([S, [S[0], S[1], S[2] + 0.07], [T[0], T[1], T[2] + 0.07], T], "#e2483a", { a: beamA, lw: 1 });
+    F([[S[0], S[1] + 0.05, S[2]], S, T, [T[0] + 0.05, T[1], T[2]]], "#e2483a", { a: beamA * 0.8, lw: 1 });
+    if (ph === 1) {  // 曝光点亮斑
+      box(T[0], T[1], T[2], 0.16, 0.1, 0.3, "#f2b138", { a: 0.95, lw: 1 });
+    }
+
+    /* ---- 感光鼓 ---- */
+    prismZ(DRUM.x, DRUM.y, 0, DRUM.len, DRUM.r, rot, G[0]);
+    spoke(DRUM.x, DRUM.y, DRUM.len / 2 + 0.02, DRUM.r * 0.92, rot, G[2]);
+    /* 鼓面碳粉像: 显影后到转印前, 鼓面右下弧段带粉 (深色弧带) */
+    if (ph === 2 || ph === 3) {
+      var seg = [], steps = 10, i2, a2;
+      seg.push([DRUM.x, DRUM.y, DRUM.len / 2 + 0.04]);
+      for (i2 = 0; i2 <= steps; i2++) {
+        a2 = (-80 + i2 / steps * 130) * D2R;
+        seg.push([DRUM.x + (DRUM.r + 0.015) * Math.cos(a2), DRUM.y + (DRUM.r + 0.015) * Math.sin(a2), DRUM.len / 2 + 0.04]);
+      }
+      F(seg, P.toner, { a: 0.85, lw: 1 });
+    }
+    /* 鼓面标记点 (红点): 从充电位出发顺时针走完全程 */
+    var ma = (90 - th) * D2R;
+    var mx = DRUM.x + DRUM.r * Math.cos(ma), my = DRUM.y + DRUM.r * Math.sin(ma);
+    box(mx, my, DRUM.len / 2 + 0.06, 0.2, 0.2, 0.06, "#e2483a", { lw: 1.2 });
+    anchors.drum = [DRUM.x - 0.5, DRUM.y + 0.75, 0.9];
+
+    /* ---- 充电辊 (鼓左上) ---- */
+    prismZ(-1.72, 2.13, 0, 1.6, 0.37, rot * 2.2, G[1]);
+    spoke(-1.72, 2.13, 0.82, 0.3, rot * 2.2, G[3]);
+    anchors.charge = [-1.72, 2.13, 0.5];
+
+    /* ---- 显影辊 + 碳粉仓 (鼓右侧) ---- */
+    box(0.95, 2.62, 0, 1.5, 1.05, 1.6, G[1]);              // 粉仓
+    box(0.95, 2.95, 0, 1.3, 0.34, 1.4, P.toner);            // 仓内碳粉
+    prismZ(0.62, 1.42, 0, 1.6, 0.55, rot * 1.6, G[2]);      // 显影辊
+    spoke(0.62, 1.42, 0.82, 0.46, rot * 1.6, G[3]);
+    anchors.toner = [1.35, 2.9, 0.5];
+    anchors.develop = [0.62, 1.42, 0.85];
+
+    /* ---- 清洁刮板 + 废粉仓 (鼓左侧) ---- */
+    var blA = 32 * D2R;
+    obox([-2.12, 1.28, 0], [Math.cos(blA), Math.sin(blA), 0], [-Math.sin(blA), Math.cos(blA), 0], [0,0,1],
+      0.5, 0.07, 0.85, P.dark);
+    box(-2.62, 0.55, 0, 0.62, 1.15, 1.5, G[2]);             // 废粉仓
+    anchors.clean = [-2.3, 1.55, 0.4];
+
+    /* ---- 转印辊 (鼓正下方) ---- */
+    prismZ(DRUM.x, -0.52, 0, 1.6, 0.42, rot * 2, G[1]);
+    spoke(DRUM.x, -0.52, 0.82, 0.35, rot * 2, G[3]);
+    anchors.transfer = [DRUM.x, -0.52, 0.5];
+
+    /* ---- 纸路: 纸盒 -> 转印位 -> 定影 -> 出纸 ---- */
+    box(-3.55, -1.28, 0, 2.3, 0.66, 1.9, G[1]);             // 纸盒
+    box(-3.55, -1.02, 0, 2.05, 0.14, 1.65, P.paperF);       // 盒内纸堆
+    var pcx = paperCX(th), pcy = paperCY(th);
+    box(pcx, pcy, 0, 3.1, 0.045, 1.55, P.paperF, { lw: 1.2 });
+    /* 纸上字迹: 转印之后才出现 */
+    if (ph >= 3) {
+      box(pcx - 0.5, pcy + 0.045, 0, 1.1, 0.02, 0.85, P.toner, { a: 0.9, lw: 0.8 });
+      box(pcx - 0.5, pcy + 0.045, 0.35, 0.7, 0.02, 0.3, P.toner, { a: 0.7, lw: 0.8 });
+    }
+    anchors.paper = [pcx - 1.2, pcy, 0.6];
+
+    /* ---- 定影组件 (右侧纸路) ---- */
+    var heatFill = ph === 4 ? "#d4694e" : G[1];
+    prismZ(3.15, 0.32, 0, 1.6, 0.56, rot * 1.8, heatFill);  // 加热辊
+    spoke(3.15, 0.32, 0.82, 0.47, rot * 1.8, G[3]);
+    prismZ(3.15, -0.82, 0, 1.6, 0.48, rot * 2, G[2]);        // 加压辊
+    spoke(3.15, -0.82, 0.82, 0.4, rot * 2, G[3]);
+    box(4.35, -0.62, 0, 1.15, 0.18, 1.7, G[1]);             // 出纸托盘沿
+    anchors.fuser = [3.15, 0.32, 0.85];
+  }
+
+  /* ---------- 画布 ---------- */
+  var stageEl = q("stage");
+  var viewCv = q("view"), leadersCv = q("leaders");
+  var vctx = viewCv.getContext("2d"), lctx = leadersCv.getContext("2d");
+  var CW = 0, CH = 0;
+  function fitCanvas(cv, ctx) {
+    var r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    return [r.width, r.height];
+  }
+  function fitStage() {
+    var a = fitCanvas(viewCv, vctx); fitCanvas(leadersCv, lctx);
+    CW = a[0]; CH = a[1];
+    view.cx = CW / 2; view.cy = CH * 0.60;
+    view.s = Math.min(CW / 12.2, CH / 7.9) * state.zoom;
+  }
+
+  function render() {
+    var P = palette();
+    buildScene();
+    vctx.clearRect(0, 0, CW, CH);
+    vctx.strokeStyle = P.grid; vctx.lineWidth = 1; vctx.beginPath();
+    var g;
+    for (g = 0.5; g < CW; g += 26) { vctx.moveTo(g, 0); vctx.lineTo(g, CH); }
+    for (g = 0.5; g < CH; g += 26) { vctx.moveTo(0, g); vctx.lineTo(CW, g); }
+    vctx.stroke();
+
+    var proj = faces.map(function (f) {
+      var pts = f.pts.map(project);
+      var z = 0; pts.forEach(function (p) { z += p[2]; }); z /= pts.length;
+      var p0 = pts[0], p1 = pts[1], p2 = pts[2];
+      var ux = p1[0]-p0[0], uy = p1[1]-p0[1], vx = p2[0]-p0[0], vy = p2[1]-p0[1];
+      var nz = ux * vy - uy * vx;
+      var shadeF = 1;
+      if (f.fill && f.fill.charAt(0) === "#") {
+        var horiz = Math.abs(nz) / ((Math.hypot(ux, uy) * Math.hypot(vx, vy)) || 1);
+        shadeF = 0.86 + 0.22 * Math.min(1, Math.abs(horiz));
+      }
+      return { pts: pts, z: z, f: f, shadeF: shadeF };
+    });
+    proj.sort(function (a, b) { return a.z - b.z; });
+    proj.forEach(function (it) {
+      var f = it.f, pts = it.pts;
+      vctx.beginPath();
+      pts.forEach(function (p, idx) { idx === 0 ? vctx.moveTo(p[0], p[1]) : vctx.lineTo(p[0], p[1]); });
+      vctx.closePath();
+      if (!f.nofill) {
+        vctx.globalAlpha = f.a;
+        vctx.fillStyle = f.fill.charAt(0) === "#" ? shade(f.fill, it.shadeF) : f.fill;
+        vctx.fill();
+        vctx.globalAlpha = 1;
+      }
+      vctx.strokeStyle = P.ink; vctx.lineWidth = f.lw;
+      vctx.setLineDash(f.dash ? [5, 4] : []);
+      vctx.globalAlpha = f.dash ? 0.55 : 0.9;
+      vctx.stroke();
+      vctx.setLineDash([]); vctx.globalAlpha = 1;
+    });
+    drawLeaders(P);
+  }
+
+  /* ---------- 编号气泡标注 ---------- */
+  var LABELS = [
+    { id: "laser",    n: 1,  name: "激光扫描组件", note: "发出激光束，按页面数据逐行扫描", side: "R" },
+    { id: "mirror",   n: 2,  name: "旋转多边镜",   note: "高速旋转，把激光束甩成扫描线", side: "R" },
+    { id: "drum",     n: 3,  name: "感光鼓",       note: "表面能带电、见光放电，全页的核心", side: "L" },
+    { id: "charge",   n: 4,  name: "充电辊",       note: "给鼓面均匀铺上 −600 V 负电", side: "L" },
+    { id: "develop",  n: 5,  name: "显影辊",       note: "把碳粉送到鼓面，只沾潜影处", side: "R" },
+    { id: "toner",    n: 6,  name: "碳粉仓",       note: "装着黑色碳粉（墨粉）", side: "R" },
+    { id: "transfer", n: 7,  name: "转印辊",       note: "带正电，隔纸把碳粉吸到纸上", side: "L" },
+    { id: "paper",    n: 8,  name: "纸张",         note: "从纸盒出发，过转印位再过定影", side: "L" },
+    { id: "fuser",    n: 9,  name: "定影组件",     note: "加热辊熔粉 + 加压辊压牢，约 180 °C", side: "R" },
+    { id: "clean",    n: 10, name: "清洁刮板",     note: "刮掉残粉送进废粉仓，鼓面重来", side: "L" }
+  ];
+  var HOT = { 0: ["charge"], 1: ["laser", "mirror"], 2: ["develop", "toner"], 3: ["transfer", "paper"], 4: ["fuser"], 5: ["clean"] };
+  var balloonEls = {};
+  (function () {
+    var holder = q("balloons");
+    LABELS.forEach(function (L) {
+      var d = document.createElement("div");
+      d.className = "balloon"; d.textContent = L.n;
+      holder.appendChild(d); balloonEls[L.id] = d;
+    });
+    var ol = q("partsList");
+    LABELS.slice().sort(function (a, b) { return a.n - b.n; }).forEach(function (L) {
+      var li = document.createElement("li");
+      li.innerHTML = "<span class='n'>" + L.n + "</span><span>" + L.name + "<small>" + L.note + "</small></span>";
+      ol.appendChild(li);
+    });
+  })();
+  function drawLeaders(P) {
+    lctx.clearRect(0, 0, CW, CH);
+    if (CW < 760) return;
+    var hot = HOT[phaseOf(state.theta)] || [];
+    ["L", "R"].forEach(function (side) {
+      var items = LABELS.filter(function (L) { return L.side === side; }).map(function (L) {
+        return { L: L, p: project(anchors[L.id]) };
+      });
+      items.sort(function (a, b) { return a.p[1] - b.p[1]; });
+      var top = 34, bot = CH - 30, step = items.length > 1 ? (bot - top) / (items.length - 1) : 0;
+      items.forEach(function (it, idx) {
+        var by = top + step * idx;
+        var bx = side === "L" ? 26 : CW - 26;
+        var el = balloonEls[it.L.id];
+        el.style.left = bx + "px"; el.style.top = by + "px";
+        el.classList.toggle("hot", hot.indexOf(it.L.id) >= 0);
+        lctx.beginPath();
+        lctx.moveTo(bx + (side === "L" ? 16 : -16), by);
+        lctx.lineTo(it.p[0], it.p[1]);
+        lctx.strokeStyle = P.ink; lctx.globalAlpha = 0.65; lctx.lineWidth = 1.1; lctx.stroke();
+        lctx.globalAlpha = 1;
+        lctx.beginPath(); lctx.arc(it.p[0], it.p[1], 2.6, 0, TAU);
+        lctx.fillStyle = P.ink; lctx.fill();
+      });
+    });
+  }
+
+  /* ---------- 周期图: 六工位行 ---------- */
+  var chartCv = q("chart"), cctx = chartCv.getContext("2d");
+  var chartGeom = null;
+  function fitChart() {
+    var r = chartCv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+    chartCv.width = Math.round(r.width * d); chartCv.height = Math.round(168 * d);
+    chartCv.style.height = "168px";
+    cctx.setTransform(d, 0, 0, d, 0, 0);
+    chartGeom = { w: r.width, h: 168, x0: 52, x1: r.width - 32, y0: 24, rowH: 19, gap: 4 };
+  }
+  function drawChart() {
+    if (!chartGeom) fitChart();
+    var P = palette(), gm = chartGeom, ink = P.ink;
+    cctx.clearRect(0, 0, gm.w, gm.h);
+    for (var i = 0; i < 6; i++) {
+      var y = gm.y0 + i * (gm.rowH + gm.gap);
+      cctx.font = "11px 'Noto Sans SC', sans-serif";
+      cctx.fillStyle = ink; cctx.globalAlpha = 0.8;
+      cctx.fillText(PHASES[i].name, 8, y + gm.rowH / 2 + 4);
+      cctx.globalAlpha = 1;
+      /* 整行底 */
+      cctx.fillStyle = ink; cctx.globalAlpha = 0.07;
+      cctx.fillRect(gm.x0, y, gm.x1 - gm.x0, gm.rowH);
+      cctx.globalAlpha = 1;
+      /* 该工位作用于标记点的区间 */
+      var xA = gm.x0 + (gm.x1 - gm.x0) * (i * 60) / 360;
+      var xB = gm.x0 + (gm.x1 - gm.x0) * ((i + 1) * 60) / 360;
+      cctx.fillStyle = phaseColor(i);
+      cctx.globalAlpha = phaseOf(state.theta) === i ? 0.95 : 0.45;
+      cctx.fillRect(xA, y, xB - xA, gm.rowH);
+      cctx.globalAlpha = 1;
+      cctx.strokeStyle = ink; cctx.lineWidth = 1.1;
+      cctx.strokeRect(xA, y, xB - xA, gm.rowH);
+    }
+    cctx.font = "11px 'IBM Plex Mono', monospace";
+    cctx.fillStyle = ink; cctx.globalAlpha = 0.6;
+    for (var a = 0; a <= 360; a += 60) {
+      var tx = gm.x0 + (gm.x1 - gm.x0) * a / 360;
+      cctx.fillText(a + "°", tx - 10, 15);
+    }
+    cctx.globalAlpha = 1;
+    var px = gm.x0 + (gm.x1 - gm.x0) * (((state.theta % 360) + 360) % 360) / 360;
+    cctx.beginPath(); cctx.moveTo(px, 18); cctx.lineTo(px, gm.h - 6);
+    cctx.strokeStyle = "#c0452f"; cctx.lineWidth = 2; cctx.stroke();
+    cctx.beginPath(); cctx.moveTo(px - 5, 18); cctx.lineTo(px + 5, 18); cctx.lineTo(px, 25); cctx.closePath();
+    cctx.fillStyle = "#c0452f"; cctx.fill();
+  }
+  var scrubbing = false;
+  function chartTheta(ev) {
+    var r = chartCv.getBoundingClientRect(), gm = chartGeom;
+    var f = (ev.clientX - r.left - gm.x0) / (gm.x1 - gm.x0);
+    return Math.max(0, Math.min(359.9, f * 360));
+  }
+  chartCv.addEventListener("pointerdown", function (ev) {
+    scrubbing = true; chartCv.setPointerCapture(ev.pointerId);
+    state.theta = chartTheta(ev);
+  });
+  chartCv.addEventListener("pointermove", function (ev) { if (scrubbing) state.theta = chartTheta(ev); });
+  chartCv.addEventListener("pointerup", function () { scrubbing = false; });
+
+  /* ---------- 电位图 V-θ ---------- */
+  var pvCv = q("pv"), pctx = pvCv.getContext("2d");
+  function drawPV() {
+    var r = pvCv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+    if (r.width > 10) {
+      pvCv.width = Math.round(r.width * d); pvCv.height = Math.round(r.width * 0.686 * d);
+      pvCv.style.height = (r.width * 0.686) + "px";
+    }
+    pctx.setTransform(d, 0, 0, d, 0, 0);
+    var W = pvCv.width / d, H = pvCv.height / d;
+    var P = palette(), ink = P.ink;
+    pctx.clearRect(0, 0, W, H);
+    var x0 = 40, x1 = W - 10, y0 = 14, y1 = H - 24;
+    function X(c) { return x0 + (x1 - x0) * c / 360; }
+    function Y(v) { return y0 + (y1 - y0) * (-v) / 700; }   // 0 在上, -700 在下
+    pctx.strokeStyle = ink; pctx.lineWidth = 1.3;
+    pctx.beginPath(); pctx.moveTo(x0, y0); pctx.lineTo(x0, y1); pctx.lineTo(x1, y1); pctx.stroke();
+    pctx.font = "10.5px 'IBM Plex Mono', monospace"; pctx.fillStyle = ink; pctx.globalAlpha = 0.7;
+    pctx.fillText("鼓转角 θ →", (x0 + x1) / 2 - 26, y1 + 16);
+    pctx.fillText("0", 22, Y(0) + 3);
+    pctx.fillText("−600", 2, Y(-600) + 3);
+    pctx.fillText("V", 26, y0 + 2);
+    pctx.globalAlpha = 0.35;
+    pctx.beginPath(); pctx.moveTo(x0, Y(-600)); pctx.lineTo(x1, Y(-600)); pctx.stroke();
+    pctx.globalAlpha = 1;
+    /* 空白区虚线参照 */
+    pctx.beginPath();
+    for (var k = 0; k <= 90; k++) {
+      var c1 = k / 90 * 360, v1 = potentialAt(c1, true);
+      k === 0 ? pctx.moveTo(X(c1), Y(v1)) : pctx.lineTo(X(c1), Y(v1));
+    }
+    pctx.strokeStyle = ink; pctx.globalAlpha = 0.4; pctx.lineWidth = 1.2;
+    pctx.setLineDash([4, 4]); pctx.stroke(); pctx.setLineDash([]); pctx.globalAlpha = 1;
+    /* 跟随区域曲线: 按步骤分段着色 */
+    for (var sgm = 0; sgm < 6; sgm++) {
+      pctx.beginPath();
+      for (var k2 = 0; k2 <= 30; k2++) {
+        var c2 = sgm * 60 + k2 / 30 * 60, v2 = potentialAt(c2, state.follow === 1);
+        var px2 = X(Math.min(c2, 359.9)), py2 = Y(v2);
+        k2 === 0 ? pctx.moveTo(px2, py2) : pctx.lineTo(px2, py2);
+      }
+      pctx.strokeStyle = phaseColor(sgm); pctx.lineWidth = 2; pctx.stroke();
+    }
+    var cur = potentialAt(state.theta, state.follow === 1);
+    var ct = ((state.theta % 360) + 360) % 360;
+    pctx.beginPath(); pctx.arc(X(ct), Y(cur), 4.5, 0, TAU);
+    pctx.fillStyle = "#c0452f"; pctx.fill();
+    pctx.beginPath(); pctx.arc(X(ct), Y(cur), 4.5, 0, TAU);
+    pctx.strokeStyle = ink; pctx.lineWidth = 1.2; pctx.stroke();
+  }
+
+  /* ---------- 速度表 (ppm) ---------- */
+  var gaugePt = null;
+  (function buildGauge() {
+    var arc = q("gaugeArc"), ticks = q("gaugeTicks");
+    var P = palette();
+    function pt2(v, r) {
+      var a = Math.PI * 0.75 - v * Math.PI * 1.5;
+      return [59 + r * Math.cos(a), 66 - r * Math.sin(a)];
+    }
+    var dAttr = "";
+    for (var k = 0; k <= 40; k++) {
+      var p = pt2(k / 40, 46);
+      dAttr += (k === 0 ? "M" : "L") + p[0].toFixed(1) + " " + p[1].toFixed(1) + " ";
+    }
+    arc.setAttribute("d", dAttr);
+    arc.setAttribute("stroke", P.ink);
+    var html = "";
+    var marks = [0, 10, 20, 30, 40, 50];
+    for (var i = 0; i < marks.length; i++) {
+      var v = marks[i] / 50;
+      var a1 = pt2(v, 46), a2 = pt2(v, 39), tp = pt2(v, 29);
+      html += "<line x1='" + a1[0] + "' y1='" + a1[1] + "' x2='" + a2[0] + "' y2='" + a2[1] + "' stroke='" + P.ink + "' stroke-width='1.4'/>" +
+        "<text x='" + tp[0] + "' y='" + (tp[1] + 3) + "' text-anchor='middle' font-size='8' fill='" + P.ink + "' font-family='IBM Plex Mono, monospace'>" + marks[i] + "</text>";
+    }
+    ticks.innerHTML = html;
+    q("needle").setAttribute("stroke", "#c0452f");
+    root.querySelector("#gauge circle").setAttribute("fill", P.ink);
+    q("gaugeUnit").setAttribute("fill", P.ink);
+    gaugePt = pt2;
+  })();
+  function updateGauge() {
+    if (!gaugePt) return;
+    var v = ppm() / 50, p = gaugePt(v, 34);
+    var n = q("needle");
+    n.setAttribute("x2", p[0]); n.setAttribute("y2", p[1]);
+  }
+
+  /* ---------- 视角拖动 ---------- */
+  var orbiting = null;
+  stageEl.addEventListener("pointerdown", function (ev) {
+    orbiting = { x: ev.clientX, y: ev.clientY };
+    stageEl.setPointerCapture(ev.pointerId);
+  });
+  stageEl.addEventListener("pointermove", function (ev) {
+    if (!orbiting) return;
+    state.az += (ev.clientX - orbiting.x) * 0.008;
+    state.el = Math.max(-0.15, Math.min(1.1, state.el + (ev.clientY - orbiting.y) * 0.006));
+    orbiting = { x: ev.clientX, y: ev.clientY };
+  });
+  stageEl.addEventListener("pointerup", function () { orbiting = null; });
+  stageEl.addEventListener("wheel", function (ev) {
+    ev.preventDefault();
+    state.zoom = Math.max(0.6, Math.min(1.8, state.zoom * (ev.deltaY < 0 ? 1.08 : 0.93)));
+    fitStage();
+  }, { passive: false });
+
+  /* ---------- 控件 ---------- */
+  var btnPlay = q("btnPlay");
+  function setPlaying(on) {
+    state.playing = on;
+    btnPlay.innerHTML = on ? "❚❚ 暂停" : "▶ 运行";
+    btnPlay.setAttribute("aria-label", on ? "暂停" : "运行");
+    q("stRun").textContent = on ? "运行中" : "已暂停";
+  }
+  btnPlay.addEventListener("click", function () { setPlaying(!state.playing); });
+  function stepPhase(dir) {
+    var t = ((state.theta % 360) + 360) % 360;
+    var cur = Math.floor(t / 60);
+    var target;
+    if (dir > 0) target = (cur + 1) * 60 + 0.01;
+    else target = (t - cur * 60 < 1 && t > 0) ? (cur - 1) * 60 + 0.01 : cur * 60 + 0.01;
+    state.theta = ((target % 360) + 360) % 360;
+    setPlaying(false);
+  }
+  q("btnNext").addEventListener("click", function () { stepPhase(1); });
+  q("btnPrev").addEventListener("click", function () { stepPhase(-1); });
+  root.querySelectorAll(".cyl-picker button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.follow = parseInt(b.getAttribute("data-area"), 10);
+      root.querySelectorAll(".cyl-picker button").forEach(function (x) {
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      });
+    });
+  });
+  root.querySelectorAll(".speed-row button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.speed = parseFloat(b.getAttribute("data-speed"));
+      root.querySelectorAll(".speed-row button").forEach(function (x) {
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      });
+    });
+  });
+  var thr = q("throttle");
+  thr.addEventListener("input", function () {
+    state.throttle = thr.value / 100;
+    q("throttleVal").textContent = ppm() + " ppm";
+  });
+  function setLayout(fig) {
+    root.classList.toggle("layout-figure", fig);
+    q("btnSheet").setAttribute("aria-pressed", fig ? "false" : "true");
+    q("btnFigure").setAttribute("aria-pressed", fig ? "true" : "false");
+    if (active) requestAnimationFrame(function () { fitStage(); fitChart(); drawPV(); });
+  }
+  q("btnSheet").addEventListener("click", function () { setLayout(false); });
+  q("btnFigure").addEventListener("click", function () { setLayout(true); });
+  if (new URLSearchParams(location.search).get("layout") === "figure") setLayout(true);
+
+  /* ---------- 文案与读数刷新 ---------- */
+  var elTheta = q("thetaRead"), elRoTheta = q("roTheta"),
+      elRoPpm = q("roPpm"), elRoVolt = q("roVolt"),
+      elRoPaper = q("roPaper"),
+      elPhaseName = q("phaseName"), elPhaseNick = q("phaseNick"),
+      elPhaseDesc = q("phaseDesc"),
+      elChipText = q("chipText"), elChipDot = q("chipDot");
+  var lastPhase = -1;
+  function refreshText() {
+    var ph = phaseOf(state.theta);
+    var deg = Math.round(((state.theta % 360) + 360) % 360);
+    elTheta.textContent = deg + "°";
+    elRoTheta.textContent = deg + "°";
+    elRoPpm.textContent = ppm() + " ppm";
+    elRoVolt.textContent = Math.round(potentialAt(state.theta, state.follow === 1)) + " V";
+    elRoPaper.textContent = paperPosText(state.theta);
+    if (ph !== lastPhase) {
+      lastPhase = ph;
+      elPhaseName.textContent = PHASES[ph].name;
+      elPhaseNick.textContent = "第 " + (ph + 1) + " / 6 步 · " + PHASES[ph].nick;
+      elPhaseDesc.textContent = PHASES[ph].desc;
+      elChipText.textContent = "第 " + (ph + 1) + " 步 · " + PHASES[ph].name;
+      elChipDot.style.background = phaseColor(ph);
+    }
+    updateGauge();
+  }
+
+  /* ---------- 主循环: 只推进 theta; 仅在本机激活时运行 ---------- */
+  var active = false, rafOn = false, lastT = null;
+  function loop(ts) {
+    if (!active) { rafOn = false; return; }
+    if (lastT == null) lastT = ts;
+    var dt = Math.min(0.05, (ts - lastT) / 1000); lastT = ts;
+    if (state.playing && !scrubbing) {
+      state.theta = (state.theta + (28 + state.throttle * 62) * state.speed * dt) % 360;
+    }
+    render(); drawChart(); drawPV(); refreshText();
+    requestAnimationFrame(loop);
+  }
+  function startLoop() {
+    if (!rafOn) { rafOn = true; lastT = null; requestAnimationFrame(loop); }
+  }
+  window.addEventListener("resize", function () {
+    if (!active) return;
+    fitStage(); fitChart(); drawPV();
+  });
+
+  window.MACHINES = window.MACHINES || {};
+  window.MACHINES.printer = {
+    activate: function () {
+      active = true;
+      fitStage(); fitChart();
+      setPlaying(state.playing);
+      refreshText();
+      q("throttleVal").textContent = ppm() + " ppm";
+      startLoop();
+    },
+    deactivate: function () { active = false; }
+  };
+  refreshText();
+  q("throttleVal").textContent = ppm() + " ppm";
+})();
+</script>
+<script>
+"use strict";
+/* ---------- 顶部机器切换 ---------- */
+(function () {
+  var tabs = document.querySelectorAll(".machine-tabs button");
+  var TITLES = {
+    engine: "Inkworks 四缸发动机原理 · 四冲程循环",
+    printer: "Inkworks 激光打印机原理 · 静电成像六步"
+  };
+  function show(name) {
+    ["engine", "printer"].forEach(function (n) {
+      var sec = document.getElementById("machine-" + n);
+      var on = n === name;
+      sec.hidden = !on;
+      if (window.MACHINES && window.MACHINES[n]) {
+        if (on) window.MACHINES[n].activate();
+        else window.MACHINES[n].deactivate();
+      }
+    });
+    tabs.forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-machine") === name ? "true" : "false");
+    });
+    document.title = TITLES[name];
+  }
+  tabs.forEach(function (b) {
+    b.addEventListener("click", function () { show(b.getAttribute("data-machine")); });
+  });
+  var init = new URLSearchParams(location.search).get("machine") === "printer" ? "printer" : "engine";
+  show(init);
+})();
+</script>
+</body>
+</html>
